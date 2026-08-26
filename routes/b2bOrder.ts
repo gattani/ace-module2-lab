@@ -17,6 +17,13 @@ export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
       const orderLinesData = body.orderLinesData || ''
+      const containsDangerousKeywords = /constructor|prototype|__proto__|process|global|module|require|Function|Buffer|Reflect|Object|Array|String|atob|btoa|eval|exec|spawn|child_process|import|arguments|caller|callee|window|document|frames|self|parent|top/i.test(orderLinesData) || /\bthis\b/i.test(orderLinesData)
+      const containsDangerousChars = /[\\\[\]`]/.test(orderLinesData) || orderLinesData.includes('//') || orderLinesData.includes('/*')
+      if (containsDangerousKeywords || containsDangerousChars) {
+        res.status(400)
+        next(new Error('Blocked potentially malicious activity.'))
+        return
+      }
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
